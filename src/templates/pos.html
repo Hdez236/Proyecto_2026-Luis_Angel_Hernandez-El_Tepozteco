@@ -1,0 +1,81 @@
+<!-- /src/templates/pos.html - Interfaz de Mostrador para Tostaduría "El Tepozteco" -->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>POS - Tostaduría y Cafetería El Tepozteco</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f8fafc; margin: 0; padding: 16px; }
+    header { background: #1b365d; color: #fff; padding: 14px 20px; border-radius: 8px; }
+    .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-top: 16px; }
+    .card { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px; }
+    .btn-prod { display: block; width: 100%; text-align: left; padding: 10px; margin: 6px 0;
+                border: 1px solid #2e6f65; border-radius: 6px; background: #fff; cursor: pointer; }
+    .btn-prod:hover { background: #f0fdf4; }
+    .btn-cobrar { background: #2e6f65; color: #fff; width: 100%; padding: 12px; border: none;
+                  border-radius: 6px; font-weight: bold; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header><strong>Tostaduría y Cafetería "El Tepozteco"</strong> · Punto de Venta Mostrador</header>
+  <div class="grid">
+    <div class="card">
+      <h3>Catálogo Rápido (Café en Grano / Molido y Barra)</h3>
+      {% for p in productos %}
+      <button class="btn-prod" onclick="agregar({{ p.id }}, '{{ p.nombre }} ({{ p.presentacion }})', {{ p.precio }})">
+        {{ p.nombre }} - {{ p.presentacion }} ({{ p.molienda }}) | ${{ "%.2f"|format(p.precio) }} [Stock: {{ p.stock }}]
+      </button>
+      {% endfor %}
+    </div>
+    <div class="card">
+      <h3>Orden Actual</h3>
+      <ul id="lista-orden"></ul>
+      <p><strong>Total: $<span id="total">0.00</span></strong></p>
+      <label for="metodo">Método de pago:</label>
+      <select id="metodo">
+        <option value="Efectivo">Efectivo</option>
+        <option value="Tarjeta">Tarjeta</option>
+      </select><br><br>
+      <button class="btn-cobrar" onclick="cobrar()">Registrar Venta (&lt;30s)</button>
+    </div>
+  </div>
+
+  <script>
+    const orden = [];
+    function agregar(id, nombre, precio) {
+      const existente = orden.find(i => i.id === id);
+      if (existente) existente.cantidad += 1;
+      else orden.push({ id, nombre, precio, cantidad: 1 });
+      render();
+    }
+    function render() {
+      const ul = document.getElementById("lista-orden");
+      ul.innerHTML = "";
+      let total = 0;
+      orden.forEach(i => {
+        total += i.precio * i.cantidad;
+        const li = document.createElement("li");
+        li.textContent = `${i.nombre} x${i.cantidad} — $${(i.precio * i.cantidad).toFixed(2)}`;
+        ul.appendChild(li);
+      });
+      document.getElementById("total").textContent = total.toFixed(2);
+    }
+    async function cobrar() {
+      if (!orden.length) return alert("Agrega al menos un producto.");
+      const metodo_pago = document.getElementById("metodo").value;
+      const res = await fetch("/api/vender", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: orden, metodo_pago })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert(`Venta registrada. Folio: ${data.folio} | Total: $${data.total.toFixed(2)}`);
+        location.reload();
+      } else {
+        alert(data.error || "Error al registrar venta");
+      }
+    }
+  </script>
+</body>
+</html>
